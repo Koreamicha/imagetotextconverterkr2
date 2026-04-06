@@ -1,0 +1,894 @@
+```html
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>Braille Art Studio - Professional Edition</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        :root {
+            --bg-main: #0f172a;
+            --bg-output: #020617;
+            --text-main: #f8fafc;
+            --accent: #6366f1;
+            --accent-hover: #818cf8;
+        }
+        
+        body { 
+            background-color: var(--bg-main); 
+            color: var(--text-main);
+            overscroll-behavior: none;
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            margin: 0;
+            padding: 0;
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+            overflow: hidden;
+            transition: background-color 0.3s, color 0.3s;
+        }
+
+        body.light-mode {
+            --text-main: #1e293b;
+        }
+        body.light-mode .text-slate-500, body.light-mode .text-slate-400, body.light-mode .text-slate-300, body.light-mode .text-slate-200 {
+            color: #475569 !important;
+        }
+        body.light-mode .bg-slate-900\/80, body.light-mode .bg-slate-800\/40, body.light-mode .bg-slate-800\/30, body.light-mode .bg-slate-800 {
+            background-color: rgba(255, 255, 255, 0.7) !important;
+            border-color: rgba(0, 0, 0, 0.15) !important;
+        }
+        body.light-mode .control-panel, body.light-mode .tab-nav {
+            border-color: rgba(0,0,0,0.15) !important;
+        }
+        body.light-mode input[type="number"], body.light-mode .grid-pos-btn, body.light-mode .reset-small, body.light-mode .toggle-btn, body.light-mode .mp-switch, body.light-mode textarea {
+            background-color: rgba(255,255,255,0.9) !important;
+            color: var(--text-main) !important;
+            border-color: rgba(0,0,0,0.2) !important;
+        }
+        body.light-mode #output {
+            color: #000000 !important;
+            text-shadow: none !important;
+        }
+
+        .bg-indigo-600, .bg-indigo-500 { background-color: var(--accent) !important; }
+        .text-indigo-400 { color: var(--accent) !important; }
+        .accent-indigo-500 { accent-color: var(--accent) !important; }
+        .border-indigo-500 { border-color: var(--accent) !important; }
+
+        #output-container {
+            flex: 1;
+            background-color: var(--bg-output);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            overflow: hidden;
+            position: relative;
+            background-image: radial-gradient(circle at 2px 2px, rgba(128,128,128,0.1) 1px, transparent 0);
+            background-size: 24px 24px;
+        }
+        #output-wrapper {
+            width: 100%;
+            height: 100%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 10px;
+        }
+        #output {
+            font-family: "Courier New", Courier, monospace;
+            line-height: 1.0;
+            letter-spacing: 0;
+            white-space: pre;
+            color: #ffffff;
+            display: inline-block;
+            text-align: left;
+            transform-origin: center center;
+            user-select: all;
+            background: transparent;
+        }
+
+        .control-panel {
+            flex: 0 0 auto;
+            max-height: 70vh; 
+            overflow-y: auto;
+            background-color: var(--bg-main);
+            border-top: 1px solid #1e293b;
+            padding: 12px 12px calc(120px + env(safe-area-inset-bottom)) 12px;
+            box-shadow: 0 -10px 25px -5px rgba(0,0,0,0.5);
+            z-index: 30;
+        }
+
+        input[type="number"] {
+            background: #1e293b;
+            border: 1px solid #334155;
+            color: var(--accent);
+            border-radius: 4px;
+            padding: 2px;
+            font-family: monospace;
+            font-size: 10px;
+            text-align: center;
+            outline: none;
+        }
+        input[type="color"] {
+            border: 1px solid #334155;
+            border-radius: 4px;
+            width: 24px;
+            height: 24px;
+            padding: 0;
+            cursor: pointer;
+            background: transparent;
+        }
+        .grid-pos-btn {
+            background: #1e293b;
+            border: 1px solid #334155;
+            aspect-ratio: 1;
+            border-radius: 6px;
+            font-size: 11px;
+            color: #94a3b8;
+            position: relative;
+        }
+        .reset-small {
+            background: #334155;
+            color: #cbd5e1;
+            width: 20px;
+            height: 20px;
+            border-radius: 4px;
+            font-size: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            border: none;
+        }
+        
+        #joystick-zone { touch-action: none; cursor: crosshair; }
+        input[type="range"] { width: 100%; height: 4px; border-radius: 2px; background: #334155; appearance: none; }
+        input[type="range"]::-webkit-slider-thumb { appearance: none; width: 14px; height: 14px; border-radius: 50%; background: var(--accent); cursor: pointer; border: 2px solid #0f172a; }
+
+        .tab-nav {
+            display: flex;
+            background-color: var(--bg-main);
+            border-bottom: 1px solid #1e293b;
+            overflow-x: auto;
+            scrollbar-width: none;
+        }
+        .tab-nav::-webkit-scrollbar { display: none; }
+
+        .tab-nav.grid-mode { display: grid; grid-template-columns: repeat(4, 1fr); }
+        
+        .tab-nav.scroll-mode { display: flex; flex-wrap: nowrap; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+        .tab-nav.scroll-mode .tab-btn { flex: 0 0 45%; min-width: 140px; }
+
+        .tab-btn {
+            padding: 12px 4px;
+            font-size: 10px;
+            font-weight: 800;
+            color: #64748b;
+            border-bottom: 3px solid transparent;
+            text-align: center;
+            text-transform: uppercase;
+            white-space: nowrap;
+        }
+        .tab-btn.active {
+            color: var(--accent);
+            border-bottom-color: var(--accent);
+            background: rgba(99, 102, 241, 0.05);
+        }
+
+        .compact-slider-card {
+            background: rgba(30, 41, 59, 0.4);
+            padding: 8px;
+            border-radius: 8px;
+            border: 1px solid rgba(51, 65, 85, 0.5);
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+        .slider-label { font-size: 8.5px; font-weight: 800; color: #94a3b8; text-transform: uppercase; }
+        
+        .mp-switch { display: flex; background: #1e293b; padding: 2px; border-radius: 6px; border: 1px solid #334155; }
+        .mp-btn { padding: 4px 8px; border-radius: 4px; font-size: 9px; font-weight: 800; }
+        .mp-btn.active { background: var(--accent); color: white; }
+
+        .toggle-btn {
+            background: #1e293b;
+            border: 1px solid #334155;
+            color: #64748b;
+            border-radius: 6px;
+            padding: 4px 8px;
+            font-size: 9px;
+            font-weight: 800;
+        }
+        .toggle-btn.active { background: var(--text-main); color: var(--bg-main); border-color: var(--text-main); }
+        
+        textarea {
+            background: rgba(2, 6, 23, 0.6);
+            color: #10b981;
+            font-family: 'JetBrains Mono', 'Courier New', monospace;
+            font-size: 10px;
+            border: 1px solid #1e293b;
+            border-radius: 10px;
+            padding: 12px;
+            width: 100%;
+            height: 120px; 
+            resize: none;
+            line-height: 1.5;
+            outline: none;
+            transition: border-color 0.2s, background-color 0.2s;
+        }
+
+        .tooltip-box {
+            position: fixed;
+            background: rgba(0,0,0,0.85);
+            color: white;
+            padding: 6px 10px;
+            border-radius: 6px;
+            font-size: 10px;
+            pointer-events: none;
+            z-index: 1000;
+            display: none;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.5);
+            border: 1px solid rgba(255,255,255,0.15);
+            max-width: 150px;
+            text-align: center;
+        }
+
+        .hide-arrows .step-btn { display: none !important; }
+        .hide-sliders input[type="range"] { display: none !important; }
+        .hide-overlay-ui #overlayControls { display: none !important; }
+        .hide-char-count #charCount { display: none !important; }
+        .hide-copy-btn #copyBtn { display: none !important; }
+    </style>
+</head>
+<body class="">
+
+    <div id="output-container">
+        <div id="output-wrapper">
+            <div id="output">Please upload an image</div>
+        </div>
+        
+        <div class="absolute top-4 right-4 flex flex-col items-end gap-3 z-20" id="overlayControls">
+            <div id="charCount" class="bg-slate-900/90 text-indigo-400 px-3 py-1 rounded-lg border border-slate-700 text-[10px] font-black shadow-2xl backdrop-blur-sm uppercase" data-tt="charCount">0 CHARS</div>
+            <button id="copyBtn" class="w-[44px] h-[44px] flex items-center justify-center rounded-2xl bg-indigo-600 text-white active:scale-90 transition-all shadow-xl hover:bg-indigo-500" data-tt="copyBtn">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3" />
+                </svg>
+            </button>
+        </div>
+        <div id="copyAlert" class="absolute bottom-10 left-1/2 -translate-x-1/2 bg-indigo-500 text-white px-5 py-2 rounded-full text-[10px] font-bold opacity-0 transition-all duration-300 pointer-events-none z-50 shadow-2xl">COPIED!</div>
+    </div>
+
+    <div class="control-panel space-y-3" id="mainControlPanel">
+        <div class="flex items-center justify-between gap-2 bg-slate-900/80 p-2 rounded-xl border border-slate-700/50">
+            <input type="file" id="imageInput" accept="image/*" class="hidden"/>
+            <div class="flex gap-1.5">
+                <button onclick="document.getElementById('imageInput').click()" class="bg-indigo-600 px-3 py-2 rounded-lg text-white font-black text-[10px] active:scale-95 uppercase tracking-tight" id="txt-upload" data-tt="uploadBtn">UPLOAD IMAGE</button>
+                <button id="fullResetBtn" class="bg-red-500/10 text-red-400 border border-red-500/30 px-2 py-2 rounded-lg text-[9px] font-black active:scale-95 uppercase" data-tt="fullReset">
+                    <span id="txt-reset-all">RESET</span>
+                </button>
+            </div>
+            <div class="flex gap-1.5 items-center">
+                <div class="flex flex-col items-center" data-tt="numX">
+                    <span class="text-[6px] text-slate-500 font-bold uppercase tracking-tighter" id="txt-pos-x">X-POS</span>
+                    <input type="number" id="numX" value="0" class="w-10 h-6">
+                </div>
+                <div class="flex flex-col items-center" data-tt="numY">
+                    <span class="text-[6px] text-slate-500 font-bold uppercase tracking-tighter" id="txt-pos-y">Y-POS</span>
+                    <input type="number" id="numY" value="0" class="w-10 h-6">
+                </div>
+                <button id="posResetBtn" class="reset-small mt-2" data-tt="posReset">↺</button>
+            </div>
+        </div>
+
+        <div class="grid grid-cols-12 gap-3">
+            <div class="col-span-4 flex flex-col items-center gap-2">
+                <div id="joystick-zone" class="relative w-20 h-20 bg-slate-800 rounded-full border border-slate-700 flex items-center justify-center shadow-inner" data-tt="joystick">
+                    <div id="joystick-stick" class="w-8 h-8 bg-indigo-500 rounded-full shadow-lg border border-indigo-300 transition-transform duration-75"></div>
+                </div>
+                <div class="w-full space-y-1">
+                    <div class="flex justify-between items-center px-1">
+                        <button id="sensResetBtn" class="reset-small w-4 h-4 text-[7px] shrink-0" data-tt="sensReset">↺</button>
+                        <input type="number" id="numSens" value="1.0" step="0.1" class="w-10 h-5 text-[9px]" data-tt="numSens">
+                    </div>
+                    <div class="flex items-center w-full gap-1">
+                        <button class="step-btn bg-slate-700/80 text-slate-400 w-5 h-5 rounded flex items-center justify-center text-[8px]" onclick="stepSlider('sensitivityRange', -1)">◀</button>
+                        <input type="range" id="sensitivityRange" min="0.1" max="5.0" step="0.1" value="1.0" class="flex-1" data-tt="sensRange">
+                        <button class="step-btn bg-slate-700/80 text-slate-400 w-5 h-5 rounded flex items-center justify-center text-[8px]" onclick="stepSlider('sensitivityRange', 1)">▶</button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-span-3">
+                <div class="grid grid-cols-3 gap-1">
+                    <button class="grid-pos-btn" data-pos="tl" data-tt="posTL">↖</button>
+                    <button class="grid-pos-btn" data-pos="tc" data-tt="posTC">↑</button>
+                    <button class="grid-pos-btn" data-pos="tr" data-tt="posTR">↗</button>
+                    <button class="grid-pos-btn" data-pos="ml" data-tt="posML">←</button>
+                    <button class="grid-pos-btn" data-pos="mc" data-tt="posMC">●</button>
+                    <button class="grid-pos-btn" data-pos="mr" data-tt="posMR">→</button>
+                    <button class="grid-pos-btn" data-pos="bl" data-tt="posBL">↙</button>
+                    <button class="grid-pos-btn" data-pos="bc" data-tt="posBC">↓</button>
+                    <button class="grid-pos-btn" data-pos="br" data-tt="posBR">↘</button>
+                </div>
+            </div>
+
+            <div class="col-span-5 space-y-2">
+                <div class="bg-slate-800/40 p-2 rounded-lg border border-slate-700/50">
+                    <div class="flex justify-between items-center text-[8px] font-black mb-1 text-slate-400">
+                        <div class="flex items-center gap-1"><button id="zoomResetBtn" class="reset-small w-3 h-3 text-[6px]" data-tt="zoomReset">↺</button><span id="txt-zoom">ZOOM</span></div>
+                        <input type="number" id="numZoom" value="1.0" step="0.1" class="w-11 h-5" data-tt="numZoom">
+                    </div>
+                    <div class="flex items-center w-full gap-1">
+                        <button class="step-btn bg-slate-700/80 text-slate-400 w-5 h-5 rounded text-[8px]" onclick="stepSlider('zoomRange', -1)">◀</button>
+                        <input type="range" id="zoomRange" min="1.0" max="15.0" step="0.05" value="1.0" class="flex-1" data-tt="zoomRange">
+                        <button class="step-btn bg-slate-700/80 text-slate-400 w-5 h-5 rounded text-[8px]" onclick="stepSlider('zoomRange', 1)">▶</button>
+                    </div>
+                </div>
+                <div class="bg-slate-800/40 p-2 rounded-lg border border-slate-700/50">
+                    <div class="flex justify-between items-center text-[8px] font-black mb-1 text-slate-400">
+                        <div class="flex items-center gap-1"><button id="threshResetBtn" class="reset-small w-3 h-3 text-[6px]" data-tt="threshReset">↺</button><span id="txt-threshold">CONTRAST</span></div>
+                        <input type="number" id="numThresh" value="128" class="w-9 h-5" data-tt="numThresh">
+                    </div>
+                    <div class="flex items-center w-full gap-1">
+                        <button class="step-btn bg-slate-700/80 text-slate-400 w-5 h-5 rounded text-[8px]" onclick="stepSlider('thresholdRange', -1)">◀</button>
+                        <input type="range" id="thresholdRange" min="0" max="255" value="128" class="flex-1" data-tt="threshRange">
+                        <button class="step-btn bg-slate-700/80 text-slate-400 w-5 h-5 rounded text-[8px]" onclick="stepSlider('thresholdRange', 1)">▶</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="bg-slate-900/60 rounded-xl border border-slate-800 overflow-hidden shadow-2xl">
+            <div id="tabNav" class="tab-nav grid-mode">
+                <button class="tab-btn active" data-tab="basic" id="tab-label-1" data-tt="tab1">Display</button>
+                <button class="tab-btn" data-tab="cut" id="tab-label-2" data-tt="tab2">Crop/Bias</button>
+                <button class="tab-btn" data-tab="save" id="tab-label-3" data-tt="tab3">Preset</button>
+                <button class="tab-btn" data-tab="config" id="tab-label-4" data-tt="tab4">Config</button>
+            </div>
+
+            <div class="p-3">
+                <!-- Tab 1: Display -->
+                <div id="tab-basic" class="tab-content space-y-3">
+                    <div class="flex flex-wrap items-center justify-between gap-2 bg-slate-800/30 p-2 rounded-lg border border-slate-700/30">
+                        <div class="mp-switch" id="mpSwitch" data-tt="mpSwitch">
+                            <button class="mp-btn active" data-mode="M" id="txt-mode-m">MOBILE</button>
+                            <button class="mp-btn inactive" data-mode="P" id="txt-mode-p">DESKTOP</button>
+                        </div>
+                        <div class="flex items-center gap-2 bg-slate-900/80 px-2 py-1.5 rounded-lg border border-slate-700">
+                            <button id="swapBtn" class="toggle-btn text-[9px] px-2 py-1" data-tt="invertBtn"><span id="txt-invert">INVERT</span></button>
+                            <label class="flex items-center gap-1.5 cursor-pointer select-none" data-tt="colorBtn">
+                                <input type="checkbox" id="colorToggle" class="w-3 h-3 accent-indigo-500">
+                                <span class="text-[9px] font-black text-indigo-400" id="txt-color">COLOR MODE</span>
+                            </label>
+                        </div>
+                        <div class="flex gap-1 items-center">
+                            <button id="widthResetBtn" class="reset-small w-4 h-4 text-[7px]" data-tt="widthReset">↺</button>
+                            <span class="text-[8px] font-black text-slate-500" id="txt-width">RES</span>
+                            <input type="number" id="numWidth" value="30" min="5" max="200" class="w-10 h-6" data-tt="numWidth">
+                        </div>
+                    </div>
+                    <div class="flex items-center w-full gap-1">
+                        <button class="step-btn bg-slate-700/80 text-slate-400 w-6 h-6 rounded text-[10px]" onclick="stepSlider('widthRange', -1)">◀</button>
+                        <input type="range" id="widthRange" min="5" max="120" value="30" class="flex-1" data-tt="widthRange">
+                        <button class="step-btn bg-slate-700/80 text-slate-400 w-6 h-6 rounded text-[10px]" onclick="stepSlider('widthRange', 1)">▶</button>
+                    </div>
+                    <div class="grid grid-cols-5 gap-1.5">
+                        <button class="preset-btn py-2 rounded-lg bg-slate-800 text-[8px] font-black border border-slate-700 active:bg-indigo-600 transition-colors" data-platform="discord" data-tt="preDiscord">DISCORD</button>
+                        <button class="preset-btn py-2 rounded-lg bg-slate-800 text-[8px] font-black border border-slate-700 active:bg-yellow-600 transition-colors" data-platform="kakao" data-tt="preKakao">KAKAOTALK</button>
+                        <button class="preset-btn py-2 rounded-lg bg-slate-800 text-[8px] font-black border border-slate-700 active:bg-green-600 transition-colors" data-platform="sms" data-tt="preSMS">SMS</button>
+                        <button class="preset-btn py-2 rounded-lg bg-slate-800 text-[8px] font-black border border-slate-700 active:bg-red-600 transition-colors" data-platform="youtube" data-tt="preYoutube">YOUTUBE</button>
+                        <button class="preset-btn py-2 rounded-lg bg-slate-800 text-[8px] font-black border border-slate-700 active:bg-sky-500 transition-colors" data-platform="twitter" data-tt="preTwitter">X</button>
+                    </div>
+                </div>
+
+                <!-- Tab 2: Crop -->
+                <div id="tab-cut" class="tab-content hidden grid grid-cols-2 gap-2">
+                    <div class="compact-slider-card" data-tt="cropT">
+                        <div class="slider-header flex justify-between items-center"><span class="slider-label" id="txt-crop-t">TOP CROP</span><button id="tTRst" class="reset-small h-3 w-3 text-[7px]">↺</button></div>
+                        <input type="range" id="tTR" min="0" max="45" step="0.1" value="0" class="mt-1">
+                        <input type="number" id="tTN" value="0" step="0.1">
+                    </div>
+                    <div class="compact-slider-card" data-tt="cropB">
+                        <div class="slider-header flex justify-between items-center"><span class="slider-label" id="txt-crop-b">BOTTOM CROP</span><button id="tBRst" class="reset-small h-3 w-3 text-[7px]">↺</button></div>
+                        <input type="range" id="tBR" min="0" max="45" step="0.1" value="0" class="mt-1">
+                        <input type="number" id="tBN" value="0" step="0.1">
+                    </div>
+                    <div class="compact-slider-card" data-tt="cropL">
+                        <div class="slider-header flex justify-between items-center"><span class="slider-label" id="txt-crop-l">LEFT CROP</span><button id="tLRst" class="reset-small h-3 w-3 text-[7px]">↺</button></div>
+                        <input type="range" id="tLR" min="0" max="45" step="0.1" value="0" class="mt-1">
+                        <input type="number" id="tLN" value="0" step="0.1">
+                    </div>
+                    <div class="compact-slider-card" data-tt="cropR">
+                        <div class="slider-header flex justify-between items-center"><span class="slider-label" id="txt-crop-r">RIGHT CROP</span><button id="tRRst" class="reset-small h-3 w-3 text-[7px]">↺</button></div>
+                        <input type="range" id="tRR" min="0" max="45" step="0.1" value="0" class="mt-1">
+                        <input type="number" id="tRN" value="0" step="0.1">
+                    </div>
+                    <div class="compact-slider-card border-indigo-500/20 bg-indigo-500/5 col-span-2" data-tt="biasV">
+                        <div class="slider-header flex justify-between items-center"><span class="slider-label text-indigo-400" id="txt-bias">VERTICAL BIAS</span><button id="rYRst" class="reset-small h-3 w-3 text-[7px]">↺</button></div>
+                        <input type="range" id="rYR" min="-1.0" max="1.0" step="0.01" value="0" class="mt-1">
+                        <input type="number" id="rYN" value="0" step="0.01">
+                    </div>
+                </div>
+
+                <!-- Tab 3: Preset -->
+                <div id="tab-save" class="tab-content hidden space-y-4">
+                    <div class="bg-indigo-500/10 p-3 rounded-xl border border-indigo-500/20">
+                        <h4 class="text-[10px] font-black text-indigo-400 mb-1" id="txt-help-title">💡 PRESET GUIDE</h4>
+                        <p class="text-[9px] text-slate-400 leading-relaxed" id="txt-help-desc">
+                            <b>Image:</b> Cam, Zoom, Crops.<br><b>UI:</b> Theme, Colors, Layout.
+                        </p>
+                    </div>
+
+                    <div class="space-y-2">
+                        <div class="flex justify-between items-center px-1">
+                            <h4 class="text-[9px] font-black text-indigo-400" id="txt-img-preset-title">🖼️ IMAGE PRESET</h4>
+                            <div class="flex gap-2">
+                                <button id="exportBtn" class="bg-emerald-600/20 text-emerald-400 px-3 py-1 rounded-md font-bold text-[9px] border border-emerald-600/30" data-tt="exportImg">EXPORT</button>
+                                <button id="importBtn" class="bg-amber-600/20 text-amber-400 px-3 py-1 rounded-md font-bold text-[9px] border border-amber-600/30" data-tt="importImg">IMPORT</button>
+                            </div>
+                        </div>
+                        <textarea id="presetData" placeholder="[BrailleArtPreset]..." spellcheck="false" data-tt="imgBox"></textarea>
+                    </div>
+                    
+                    <div class="space-y-2">
+                        <div class="flex justify-between items-center px-1">
+                            <h4 class="text-[9px] font-black text-sky-400" id="txt-ui-preset-title">⚙️ UI PRESET</h4>
+                            <div class="flex gap-2">
+                                <button id="exportUiBtn" class="bg-sky-600/20 text-sky-400 px-3 py-1 rounded-md font-bold text-[9px] border border-sky-600/30" data-tt="exportUi">EXPORT</button>
+                                <button id="importUiBtn" class="bg-indigo-600/20 text-indigo-400 px-3 py-1 rounded-md font-bold text-[9px] border border-sky-600/30" data-tt="importUi">IMPORT</button>
+                            </div>
+                        </div>
+                        <textarea id="uiConfigData" placeholder="[BrailleUIConfig]..." spellcheck="false" data-tt="uiBox"></textarea>
+                    </div>
+                </div>
+
+                <!-- Tab 4: Config -->
+                <div id="tab-config" class="tab-content hidden space-y-4">
+                    <div class="grid grid-cols-2 gap-3">
+                        <div class="space-y-1.5" data-tt="uiLayout">
+                            <span class="text-[8px] font-black text-slate-500 uppercase" id="txt-ui-layout">TAB LAYOUT</span>
+                            <div class="grid grid-cols-1 gap-1">
+                                <button class="layout-btn py-1.5 rounded-lg bg-slate-800 text-[8px] font-bold border border-slate-700 active" data-mode="grid">GRID (4)</button>
+                                <button class="layout-btn py-1.5 rounded-lg bg-slate-800 text-[8px] font-bold border border-slate-700" data-mode="scroll">SCROLL</button>
+                            </div>
+                        </div>
+                        <div class="space-y-1.5" data-tt="langSel">
+                            <span class="text-[8px] font-black text-slate-500 uppercase" id="txt-lang-sel">LANGUAGE</span>
+                            <div class="grid grid-cols-1 gap-1">
+                                <button class="lang-btn py-1.5 rounded-lg bg-slate-800 text-[8px] font-bold border border-slate-700 active" data-lang="en">ENGLISH</button>
+                                <button class="lang-btn py-1.5 rounded-lg bg-slate-800 text-[8px] font-bold border border-slate-700" data-lang="ko">한국어</button>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="grid grid-cols-2 gap-3">
+                        <div class="space-y-1.5" data-tt="themeSel">
+                            <span class="text-[8px] font-black text-slate-500 uppercase" id="txt-theme">THEME</span>
+                            <div class="grid grid-cols-2 gap-1">
+                                <button class="theme-btn py-1.5 rounded-lg bg-slate-800 text-[8px] font-bold border border-slate-700 active" data-theme="dark">DARK</button>
+                                <button class="theme-btn py-1.5 rounded-lg bg-slate-800 text-[8px] font-bold border border-slate-700" data-theme="light">LIGHT</button>
+                            </div>
+                        </div>
+                        <div class="space-y-1.5" data-tt="arrowStep">
+                            <span class="text-[8px] font-black text-slate-500 uppercase" id="txt-arrow-step">ARROW STEP</span>
+                            <input type="number" id="arrowStepInput" value="1.0" step="0.1" class="!w-full h-7 text-[10px] bg-slate-800">
+                        </div>
+                    </div>
+
+                    <div class="space-y-2">
+                        <div class="flex justify-between items-center bg-slate-900/60 p-2 rounded-lg border border-slate-800">
+                           <span class="text-[9px] font-bold text-indigo-400">THEME PRESETS</span>
+                           <div class="flex gap-1" data-tt="colorPresets">
+                               <button class="w-5 h-5 rounded-full bg-[#6366f1] border border-white/20" onclick="quickColor('#0f172a','#020617','#6366f1')" data-tt="colorPurp"></button>
+                               <button class="w-5 h-5 rounded-full bg-[#10b981] border border-white/20" onclick="quickColor('#061712','#010504','#10b981')" data-tt="colorNeon"></button>
+                               <button class="w-5 h-5 rounded-full bg-[#f43f5e] border border-white/20" onclick="quickColor('#1e0a0a','#0d0303','#f43f5e')" data-tt="colorRed"></button>
+                               <button class="w-5 h-5 rounded-full bg-[#3b82f6] border border-white/20" onclick="quickColor('#080e1a','#020408','#3b82f6')" data-tt="colorBlue"></button>
+                               <button id="resetColorsBtn" class="bg-slate-700 text-white px-2 py-1 rounded text-[8px] font-black border border-slate-600 ml-2" data-tt="colorReset">↺</button>
+                           </div>
+                        </div>
+                        <div class="bg-slate-800/40 p-2 rounded-lg border border-slate-700 flex justify-between items-center" data-tt="mainBgCol">
+                            <span class="text-[9px] font-bold text-slate-200" id="txt-bg-main">APP BG COLOR</span>
+                            <input type="color" id="bgMainColor" value="#0f172a">
+                        </div>
+                        <div class="bg-slate-800/40 p-2 rounded-lg border border-slate-700 flex justify-between items-center" data-tt="canvasBgCol">
+                            <span class="text-[9px] font-bold text-slate-200" id="txt-bg-canvas">CANVAS BG COLOR</span>
+                            <input type="color" id="bgOutColor" value="#020617">
+                        </div>
+                        <div class="bg-slate-800/40 p-2 rounded-lg border border-slate-700 flex justify-between items-center" data-tt="accentCol">
+                            <span class="text-[9px] font-bold text-slate-200" id="txt-accent-color">BUTTON COLOR</span>
+                            <input type="color" id="accentColor" value="#6366f1">
+                        </div>
+                    </div>
+
+                    <div class="space-y-2">
+                        <div class="bg-slate-800/40 p-2 rounded-lg border border-slate-700 flex justify-between items-center" data-tt="toggleCharCount">
+                            <span class="text-[9px] font-bold text-slate-200" id="txt-hide-char-count">HIDE CHAR COUNT</span>
+                            <input type="checkbox" id="hideCharCountToggle" class="w-4 h-4 accent-indigo-500">
+                        </div>
+                        <div class="bg-slate-800/40 p-2 rounded-lg border border-slate-700 flex justify-between items-center" data-tt="toggleCopyBtn">
+                            <span class="text-[9px] font-bold text-slate-200" id="txt-hide-copy-btn">HIDE COPY BUTTON</span>
+                            <input type="checkbox" id="hideCopyBtnToggle" class="w-4 h-4 accent-indigo-500">
+                        </div>
+                        <hr class="border-slate-700 my-1">
+                        <div class="bg-slate-800/40 p-2 rounded-lg border border-slate-700 flex justify-between items-center" data-tt="toggleArrow">
+                            <span class="text-[9px] font-bold text-slate-200" id="txt-hide-arrows">HIDE ARROWS</span>
+                            <input type="checkbox" id="hideArrowsToggle" class="w-4 h-4 accent-indigo-500">
+                        </div>
+                        <div class="bg-slate-800/40 p-2 rounded-lg border border-slate-700 flex justify-between items-center" data-tt="toggleSlider">
+                            <span class="text-[9px] font-bold text-slate-200" id="txt-hide-sliders">HIDE SLIDERS</span>
+                            <input type="checkbox" id="hideSlidersToggle" class="w-4 h-4 accent-indigo-500">
+                        </div>
+                        <div class="bg-slate-800/40 p-2 rounded-lg border border-slate-700 flex justify-between items-center" data-tt="toggleOverlay">
+                            <span class="text-[9px] font-bold text-slate-200" id="txt-hide-overlay">HIDE ALL OVERLAY</span>
+                            <input type="checkbox" id="hideOverlayToggle" class="w-4 h-4 accent-indigo-500">
+                        </div>
+                        <div class="bg-slate-800/40 p-2 rounded-lg border border-slate-700 flex justify-between items-center" data-tt="toggleScale">
+                            <span class="text-[9px] font-bold text-slate-200" id="txt-auto-scale">AUTO SCALE</span>
+                            <input type="checkbox" id="autoScaleToggle" checked class="w-4 h-4 accent-indigo-500">
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="text-center text-[10px] text-slate-500 font-bold mt-3 border-t border-slate-700/50 pt-2" id="txt-creator">
+            Created by 이름뭘로할까
+        </div>
+    </div>
+
+    <div id="tooltip" class="tooltip-box"></div>
+    <canvas id="hiddenCanvas" style="display:none;"></canvas>
+
+    <script>
+        const langPack = {
+            en: {
+                "txt-upload": "Upload Image", "txt-reset-all": "Reset All", "txt-pos-x": "X-POS", "txt-pos-y": "Y-POS", "txt-zoom": "ZOOM", "txt-threshold": "CONTRAST",
+                "tab-label-1": "Display", "tab-label-2": "Crop/Bias", "tab-label-3": "Preset", "tab-label-4": "Config", "txt-mode-m": "MOBILE", "txt-mode-p": "DESKTOP",
+                "txt-width": "RES", "txt-color": "COLOR MODE", "txt-invert": "INVERT", "txt-crop-t": "TOP CROP", "txt-crop-b": "BOTTOM CROP", "txt-crop-l": "LEFT CROP",
+                "txt-crop-r": "RIGHT CROP", "txt-bias": "VERTICAL BIAS", "txt-img-preset-title": "🖼️ IMAGE PRESET", "txt-ui-preset-title": "⚙️ UI CONFIG PRESET",
+                "txt-ui-layout": "TAB LAYOUT", "txt-lang-sel": "LANGUAGE", "txt-theme": "THEME", "txt-arrow-step": "ARROW STEP", "txt-bg-main": "APP BG COLOR",
+                "txt-bg-canvas": "CANVAS BG COLOR", "txt-accent-color": "BUTTON COLOR", "txt-auto-scale": "AUTO SCALE", "txt-hide-arrows": "HIDE ARROWS",
+                "txt-hide-sliders": "HIDE SLIDERS", "txt-hide-overlay": "HIDE ALL OVERLAY", "txt-hide-char-count": "HIDE CHAR COUNT", "txt-hide-copy-btn": "HIDE COPY BUTTON", 
+                "txt-help-title": "💡 PRESET GUIDE", "txt-help-desc": "<b>Image:</b> Cam, Zoom, Crops.<br><b>UI:</b> Theme, Colors, Layout.",
+                "output-init": "Please upload an image", "char-suffix": "CHARS", "txt-creator": "Created by 이름뭘로할까"
+            },
+            ko: {
+                "txt-upload": "이미지 업로드", "txt-reset-all": "전체 초기화", "txt-pos-x": "X 좌표", "txt-pos-y": "Y 좌표", "txt-zoom": "확대/축소", "txt-threshold": "밝기 대비",
+                "tab-label-1": "표시 설정", "tab-label-2": "크롭/보정", "tab-label-3": "프리셋", "tab-label-4": "환경설정", "txt-mode-m": "모바일", "txt-mode-p": "PC 전용",
+                "txt-width": "작업 정밀도", "txt-color": "컬러 모드", "txt-invert": "색상 반전", "txt-crop-t": "상단 크롭", "txt-crop-b": "하단 크롭", "txt-crop-l": "좌측 크롭",
+                "txt-crop-r": "우측 크롭", "txt-bias": "비율 보정", "txt-img-preset-title": "🖼️ 이미지 프리셋", "txt-ui-preset-title": "⚙️ UI 프리셋",
+                "txt-ui-layout": "탭 레이아웃", "txt-lang-sel": "언어 설정", "txt-theme": "화면 테마", "txt-arrow-step": "조절 단계량", "txt-bg-main": "앱 배경 색상",
+                "txt-bg-canvas": "캔버스 배경 색상", "txt-accent-color": "포인트 색상", "txt-auto-scale": "자동 크기 조절", "txt-hide-arrows": "화살표 숨기기",
+                "txt-hide-sliders": "슬라이더 숨기기", "txt-hide-overlay": "UI 전체 숨기기", "txt-hide-char-count": "글자 수 숨기기", "txt-hide-copy-btn": "복사 버튼 숨기기",
+                "txt-help-title": "💡 프리셋 가이드", "txt-help-desc": "<b>이미지:</b> 위치, 줌, 크롭.<br><b>UI:</b> 테마, 색상, 레이아웃.",
+                "output-init": "이미지를 업로드 해주세요", "char-suffix": "글자수", "txt-creator": "이름뭘로할까가 제작함"
+            }
+        };
+
+        const ttPack = {
+            en: {
+                charCount: "Total character count", copyBtn: "Copy art to clipboard", uploadBtn: "Select image file", fullReset: "Reset all image settings",
+                numX: "Manual X position", numY: "Manual Y position", posReset: "Reset to center", joystick: "Drag to move image", sensReset: "Reset movement sensitivity",
+                numSens: "Sensitivity value", sensRange: "Adjust move speed", posTL: "Top Left", posTC: "Top Center", posTR: "Top Right", posML: "Middle Left",
+                posMC: "Center Center", posMR: "Middle Right", posBL: "Bottom Left", posBC: "Bottom Center", posBR: "Bottom Right", zoomReset: "Reset zoom factor",
+                numZoom: "Exact zoom level", zoomRange: "Adjust zoom size", threshReset: "Reset contrast threshold", numThresh: "Contrast value (0-255)", threshRange: "Adjust dark/light edge",
+                tab1: "Main display settings", tab2: "Detailed crop tools", tab3: "Save/Load presets", tab4: "Interface options", mpSwitch: "Toggle mobile/PC resolution",
+                invertBtn: "Swap black & white dots", colorBtn: "Output dots with original colors", widthReset: "Reset resolution", numWidth: "Character width",
+                widthRange: "Adjust detail level", preDiscord: "Preset for Discord", preKakao: "Preset for KakaoTalk", preSMS: "Preset for SMS/MMS", preYoutube: "Preset for YouTube",
+                preTwitter: "Preset for X (Twitter)", cropT: "Remove from top edge", cropB: "Remove from bottom edge", cropL: "Remove from left edge", cropR: "Remove from right edge",
+                biasV: "Correct vertical distortion", exportImg: "Export image settings to text", importImg: "Apply text to settings", imgBox: "Image preset data",
+                exportUi: "Export UI settings to text", importUi: "Apply text to UI", uiBox: "UI config data", uiLayout: "Switch tab navigation style", langSel: "Switch app language",
+                themeSel: "Switch light/dark theme", arrowStep: "Multiplier for arrow buttons", colorPresets: "Quick color themes", colorPurp: "Default Purple",
+                colorNeon: "Cyber Neon Green", colorRed: "Deep Blood Red", colorBlue: "Deep Ocean Blue", colorReset: "Reset to default colors", mainBgCol: "Change app background",
+                canvasBgCol: "Change preview area background", accentCol: "Change UI point color", toggleArrow: "Show/Hide ◀▶ buttons", toggleSlider: "Show/Hide adjusters",
+                toggleOverlay: "Toggle all on-screen UI", toggleScale: "Auto-fit preview to screen", toggleCharCount: "Show/Hide characters count display", toggleCopyBtn: "Show/Hide floating copy button"
+            },
+            ko: {
+                charCount: "총 글자수 표시", copyBtn: "아트보드를 클립보드에 복사", uploadBtn: "작업할 이미지 파일 선택", fullReset: "이미지 조절값 전체 초기화",
+                numX: "X좌표 수동 입력", numY: "Y좌표 수동 입력", posReset: "이미지를 중앙으로 정렬", joystick: "드래그하여 이미지 위치 조절", sensReset: "감도 초기화",
+                numSens: "이동 감도 수치", sensRange: "이동 속도 조절", posTL: "좌측 상단", posTC: "중앙 상단", posTR: "우측 상단", posML: "좌측 중앙",
+                posMC: "가운데 정렬", posMR: "우측 중앙", posBL: "좌측 하단", posBC: "중앙 하단", posBR: "우측 하단", zoomReset: "확대/축소 초기화",
+                numZoom: "현재 확대 비율", zoomRange: "이미지 크기 조절", threshReset: "밝기 대비 초기화", numThresh: "대비 임계값 (0-255)", threshRange: "어둡고 밝은 경계 조절",
+                tab1: "화면 표시 설정", tab2: "상세 크롭/비율 보정", tab3: "설정값 저장 및 불러오기", tab4: "앱 환경설정", mpSwitch: "모바일/PC 해상도 전환",
+                invertBtn: "점자 색상 반전 (흑백 전환)", colorBtn: "원본 색상을 유지하며 변환", widthReset: "정밀도 초기화", numWidth: "가로 글자수",
+                widthRange: "디테일 수준 조절", preDiscord: "디스코드 최적화", preKakao: "카카오톡 최적화", preSMS: "문자 메시지 최적화", preYoutube: "유튜브 댓글용",
+                preTwitter: "X (트위터) 포스팅용", cropT: "상단 테두리 제거", cropB: "하단 테두리 제거", cropL: "좌측 테두리 제거", cropR: "우측 테두리 제거",
+                biasV: "세로 비율 왜곡 보정", exportImg: "현재 이미지 설정을 텍스트로 내보내기", importImg: "텍스트에서 이미지 설정 불러오기", imgBox: "이미지 프리셋 데이터 박스",
+                exportUi: "현재 UI 설정을 텍스트로 내보내기", importUi: "텍스트에서 UI 설정 불러오기", uiBox: "UI 환경설정 데이터 박스", uiLayout: "탭 메뉴 스타일 변경", langSel: "앱 언어 변경 (EN/KO)",
+                themeSel: "라이트/다크 테마 전환", arrowStep: "화살표 클릭 시 보정 단위", colorPresets: "빠른 색상 테마 선택", colorPurp: "기본 보라색 테마",
+                colorNeon: "네온 그린 테마", colorRed: "다크 레드 테마", colorBlue: "심해 블루 테마", colorReset: "기본 색상으로 초기화", mainBgCol: "앱 배경색 변경",
+                canvasBgCol: "미리보기 영역 배경색 변경", accentCol: "UI 포인트 색상 변경", toggleArrow: "화살표 조절 버튼 표시/숨김", toggleSlider: "슬라이더 바 표시/숨김",
+                toggleOverlay: "화면 UI 오버레이 전체 토글", toggleScale: "미리보기를 화면 크기에 자동 맞춤", toggleCharCount: "글자 수 표시 여부 토글", toggleCopyBtn: "플로팅 복사 버튼 표시 여부 토글"
+            }
+        };
+
+        const defaultColors = { bgMain: "#0f172a", bgOut: "#020617", accent: "#6366f1" };
+        let currentLang = 'en', arrowStepMultiplier = 1.0;
+
+        function applyLang(lang) {
+            currentLang = lang; document.body.setAttribute('lang', lang); const dict = langPack[lang];
+            for (let id in dict) { const el = document.getElementById(id); if (el) el.innerHTML = dict[id]; }
+            if(!currentImage) document.getElementById('output').innerText = dict["output-init"];
+            document.querySelectorAll('.lang-btn').forEach(b => b.classList.toggle('active', b.dataset.lang === lang));
+            processImage(false);
+        }
+
+        function quickColor(bg, canvas, accent) {
+            document.getElementById('bgMainColor').value = bg;
+            document.getElementById('bgOutColor').value = canvas;
+            document.getElementById('accentColor').value = accent;
+            updateColors();
+        }
+
+        function setTabLayout(mode) {
+            const nav = document.getElementById('tabNav');
+            nav.classList.remove('grid-mode', 'scroll-mode');
+            nav.classList.add(mode + '-mode');
+            document.querySelectorAll('.layout-btn').forEach(b => b.classList.toggle('active', b.dataset.mode === mode));
+        }
+
+        function setTheme(theme) {
+            document.body.classList.toggle('light-mode', theme === 'light');
+            document.querySelectorAll('.theme-btn').forEach(b => b.classList.toggle('active', b.dataset.theme === theme));
+        }
+
+        function updateColors() {
+            document.documentElement.style.setProperty('--bg-main', document.getElementById('bgMainColor').value);
+            document.documentElement.style.setProperty('--bg-output', document.getElementById('bgOutColor').value);
+            document.documentElement.style.setProperty('--accent', document.getElementById('accentColor').value);
+        }
+
+        const tooltip = document.getElementById('tooltip');
+        let tooltipTimeout;
+        document.querySelectorAll('[data-tt]').forEach(el => {
+            const show = (e) => {
+                const key = el.getAttribute('data-tt');
+                const text = ttPack[currentLang][key];
+                if (!text) return;
+                tooltipTimeout = setTimeout(() => {
+                    tooltip.innerText = text;
+                    tooltip.style.display = 'block';
+                    const x = Math.min(window.innerWidth - 160, Math.max(10, e.clientX - 60));
+                    const y = Math.max(10, e.clientY - 45);
+                    tooltip.style.left = x + 'px';
+                    tooltip.style.top = y + 'px';
+                }, 400);
+            };
+            const hide = () => { clearTimeout(tooltipTimeout); tooltip.style.display = 'none'; };
+            el.addEventListener('mouseenter', show); el.addEventListener('mouseleave', hide);
+            el.addEventListener('touchstart', show); el.addEventListener('touchend', hide);
+        });
+
+        function stepSlider(id, dir) {
+            const slider = document.getElementById(id); let newVal = parseFloat(slider.value) + (dir * (parseFloat(slider.step) || 1) * arrowStepMultiplier);
+            slider.value = newVal; slider.dispatchEvent(new Event('input'));
+        }
+
+        const imageInput = document.getElementById('imageInput'), numWidth = document.getElementById('numWidth'), widthRange = document.getElementById('widthRange'),
+              numZoom = document.getElementById('numZoom'), zoomRange = document.getElementById('zoomRange'), numThresh = document.getElementById('numThresh'), 
+              thresholdRange = document.getElementById('thresholdRange'), numX = document.getElementById('numX'), numY = document.getElementById('numY'),
+              numSens = document.getElementById('numSens'), sensitivityRange = document.getElementById('sensitivityRange'),
+              tTN = document.getElementById('tTN'), tTR = document.getElementById('tTR'), tBN = document.getElementById('tBN'), tBR = document.getElementById('tBR'),
+              tLN = document.getElementById('tLN'), tLR = document.getElementById('tLR'), tRN = document.getElementById('tRN'), tRR = document.getElementById('tRR'),
+              rYN = document.getElementById('rYN'), rYR = document.getElementById('rYR'),
+              outputDiv = document.getElementById('output'), outputWrapper = document.getElementById('output-wrapper'), hiddenCanvas = document.getElementById('hiddenCanvas'),
+              ctx = hiddenCanvas.getContext('2d', { willReadFrequently: true }), joystickZone = document.getElementById('joystick-zone'), joystickStick = document.getElementById('joystick-stick'),
+              swapBtn = document.getElementById('swapBtn'), copyBtn = document.getElementById('copyBtn'), mpButtons = document.querySelectorAll('.mp-btn'), colorToggle = document.getElementById('colorToggle'),
+              autoScaleToggle = document.getElementById('autoScaleToggle'), hideArrowsToggle = document.getElementById('hideArrowsToggle'), hideSlidersToggle = document.getElementById('hideSlidersToggle'),
+              hideOverlayToggle = document.getElementById('hideOverlayToggle'), 
+              hideCharCountToggle = document.getElementById('hideCharCountToggle'),
+              hideCopyBtnToggle = document.getElementById('hideCopyBtnToggle'),
+              arrowStepInput = document.getElementById('arrowStepInput'), mainPanel = document.getElementById('mainControlPanel'),
+              charCountDisplay = document.getElementById('charCount'), fullResetBtn = document.getElementById('fullResetBtn'), presetTextArea = document.getElementById('presetData'), uiConfigDataBox = document.getElementById('uiConfigData');
+        
+        let currentImage = null, camX = 0, camY = 0, zoomLevel = 1.0, isDragging = false, stickVector = { x: 0, y: 0 }, animationFrameId = null, isInverted = false, activeMode = 'M';
+        const dotMap = [[0x1, 0x8], [0x2, 0x10], [0x4, 0x20], [0x40, 0x80]];
+        const platformWidths = { discord: { M: 32, P: 58 }, kakao: { M: 22, P: 40 }, sms: { M: 20, P: 36 }, youtube: { M: 48, P: 84 }, twitter: { M: 30, P: 64 } };
+
+        document.querySelectorAll('.tab-btn').forEach(btn => btn.onclick = () => {
+            document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active')); document.querySelectorAll('.tab-content').forEach(c => c.classList.add('hidden'));
+            btn.classList.add('active'); document.getElementById('tab-' + btn.dataset.tab).classList.remove('hidden');
+        });
+
+        imageInput.onchange = (e) => {
+            const file = e.target.files[0]; if (!file) return; const reader = new FileReader();
+            reader.onload = (ev) => { const img = new Image(); img.onload = () => { currentImage = img; fullReset(); }; img.src = ev.target.result; };
+            reader.readAsDataURL(file);
+        };
+
+        function sync(slider, num, cb) { slider.oninput = () => { num.value = slider.value; cb(); }; num.oninput = () => { slider.value = num.value; cb(); }; }
+        sync(widthRange, numWidth, () => processImage(true));
+        sync(thresholdRange, numThresh, () => processImage(false));
+        sync(sensitivityRange, numSens, () => {});
+        sync(tTR, tTN, () => processImage(true)); sync(tBR, tBN, () => processImage(true)); sync(tLR, tLN, () => processImage(true)); sync(tRR, tRN, () => processImage(true)); sync(rYR, rYN, () => processImage(true));
+
+        zoomRange.oninput = () => { updateZoom(parseFloat(zoomRange.value)); };
+        numZoom.oninput = () => { updateZoom(parseFloat(numZoom.value)); };
+
+        function updateZoom(newZoom) {
+            if (!currentImage) return;
+            const oldZoom = zoomLevel;
+            zoomLevel = Math.max(1, newZoom);
+            numZoom.value = zoomLevel.toFixed(2);
+            zoomRange.value = zoomLevel;
+
+            const swOld = currentImage.width / oldZoom;
+            const shOld = currentImage.height / oldZoom;
+            const swNew = currentImage.width / zoomLevel;
+            const shNew = currentImage.height / zoomLevel;
+
+            camX += (swOld - swNew) / 2;
+            camY += (shOld - shNew) / 2;
+
+            clampCamera();
+            processImage(true);
+        }
+
+        numX.onchange = () => { camX = parseFloat(numX.value); clampCamera(); processImage(true); };
+        numY.onchange = () => { camY = parseFloat(numY.value); clampCamera(); processImage(true); };
+        swapBtn.onclick = () => { isInverted = !isInverted; swapBtn.classList.toggle('active', isInverted); processImage(false); };
+        colorToggle.onchange = () => processImage(false);
+        autoScaleToggle.onchange = () => processImage(true);
+        
+        hideArrowsToggle.onchange = () => mainPanel.classList.toggle('hide-arrows', hideArrowsToggle.checked);
+        hideSlidersToggle.onchange = () => mainPanel.classList.toggle('hide-sliders', hideSlidersToggle.checked);
+        hideOverlayToggle.onchange = () => document.body.classList.toggle('hide-overlay-ui', hideOverlayToggle.checked);
+        hideCharCountToggle.onchange = () => document.body.classList.toggle('hide-char-count', hideCharCountToggle.checked);
+        hideCopyBtnToggle.onchange = () => document.body.classList.toggle('hide-copy-btn', hideCopyBtnToggle.checked);
+
+        arrowStepInput.oninput = () => arrowStepMultiplier = parseFloat(arrowStepInput.value) || 1.0;
+        document.getElementById('bgMainColor').oninput = updateColors; 
+        document.getElementById('bgOutColor').oninput = updateColors; 
+        document.getElementById('accentColor').oninput = updateColors;
+        document.getElementById('resetColorsBtn').onclick = () => quickColor(defaultColors.bgMain, defaultColors.bgOut, defaultColors.accent);
+
+        fullResetBtn.onclick = fullReset;
+
+        function fullReset() {
+            zoomLevel = 1.0; numZoom.value = "1.00"; zoomRange.value = "1.00"; numThresh.value = "128"; thresholdRange.value = "128";
+            numWidth.value = "30"; widthRange.value = "30"; numSens.value = "1.0"; sensitivityRange.value = "1.0";
+            [tTN, tTR, tBN, tBR, tLN, tLR, tRN, tRR, rYN, rYR].forEach(el => el.value = "0");
+            colorToggle.checked = false; isInverted = false; swapBtn.classList.remove('active');
+            if (currentImage) { centerImage(); processImage(true); }
+        }
+
+        function centerImage() { if (!currentImage) return; const sw = currentImage.width / zoomLevel, sh = currentImage.height / zoomLevel; camX = (currentImage.width - sw) / 2; camY = (currentImage.height - sh) / 2; clampCamera(); }
+        function clampCamera() { if (!currentImage) return; const sw = currentImage.width / zoomLevel, sh = currentImage.height / zoomLevel; camX = Math.max(0, Math.min(camX, currentImage.width - sw)); camY = Math.max(0, Math.min(camY, currentImage.height - sh)); numX.value = Math.round(camX); numY.value = Math.round(camY); }
+
+        joystickZone.onpointerdown = e => { isDragging = true; joystickZone.setPointerCapture(e.pointerId); updateStick(e); if (!animationFrameId) renderLoop(); };
+        joystickZone.onpointermove = e => { if (isDragging) updateStick(e); };
+        const stopDrag = () => { isDragging = false; stickVector = { x: 0, y: 0 }; joystickStick.style.transform = `translate(0,0)`; cancelAnimationFrame(animationFrameId); animationFrameId = null; };
+        joystickZone.onpointerup = stopDrag; joystickZone.onpointercancel = stopDrag;
+
+        function updateStick(e) {
+            const rect = joystickZone.getBoundingClientRect(), cx = rect.left + rect.width / 2, cy = rect.top + rect.height / 2;
+            let dx = e.clientX - cx, dy = e.clientY - cy; const dist = Math.sqrt(dx*dx + dy*dy), radius = rect.width / 2 - 12;
+            if (dist > radius) { dx *= radius / dist; dy *= radius / dist; }
+            joystickStick.style.transform = `translate(${dx}px, ${dy}px)`; stickVector = { x: dx / radius, y: dy / radius };
+        }
+
+        function renderLoop() {
+            if (!isDragging) return;
+            if (currentImage && (Math.abs(stickVector.x) > 0.02 || Math.abs(stickVector.y) > 0.02)) {
+                const step = (currentImage.width * 0.015 * parseFloat(numSens.value)) / zoomLevel;
+                camX += stickVector.x * step; camY += stickVector.y * step; clampCamera(); processImage(true);
+            }
+            animationFrameId = requestAnimationFrame(renderLoop);
+        }
+
+        function processImage(shouldScale = false) {
+            if (!currentImage) return;
+            const cols = parseInt(numWidth.value), thresh = parseInt(numThresh.value), tT = parseFloat(tTN.value)/100, tB = parseFloat(tBN.value)/100, tL = parseFloat(tLN.value)/100, tR = parseFloat(tRN.value)/100, useColor = colorToggle.checked;
+            const baseW = currentImage.width / zoomLevel, baseH = currentImage.height / zoomLevel, drawW = baseW * (1 - tL - tR), drawH = baseH * (1 - tT - tB), drawX = camX + (baseW * tL), drawY = camY + (baseH * tT);
+            const canvasW = cols * 2, canvasH = Math.max(4, Math.round((canvasW * (drawH / drawW) * (1.05 + parseFloat(rYN.value) * 0.5)) / 4) * 4);
+            hiddenCanvas.width = canvasW; hiddenCanvas.height = canvasH; ctx.fillStyle = "white"; ctx.fillRect(0, 0, canvasW, canvasH);
+            ctx.drawImage(currentImage, drawX, drawY, drawW, drawH, 0, 0, canvasW, canvasH);
+            const imageData = ctx.getImageData(0, 0, canvasW, canvasH);
+            const pixels = imageData.data; 
+            let resultHTML = ""; 
+            let totalChars = 0;
+
+            for (let y = 0; y < canvasH; y += 4) {
+                let rowHTML = "";
+                for (let x = 0; x < canvasW; x += 2) {
+                    let code = 0, rSum = 0, gSum = 0, bSum = 0, activeDots = 0;
+                    for (let dy = 0; dy < 4; dy++) {
+                        for (let dx = 0; dx < 2; dx++) {
+                            const px = x + dx, py = y + dy; 
+                            if (px >= canvasW || py >= canvasH) continue;
+                            const idx = (py * canvasW + px) * 4;
+                            const r = pixels[idx], g = pixels[idx+1], b = pixels[idx+2];
+                            const gray = 0.299 * r + 0.587 * g + 0.114 * b;
+                            
+                            const isDot = isInverted ? (gray >= thresh) : (gray < thresh);
+                            if (isDot) {
+                                code += dotMap[dy][dx];
+                                if (useColor) {
+                                    rSum += r; gSum += g; bSum += b; activeDots++;
+                                }
+                            }
+                        }
+                    }
+                    const char = String.fromCharCode(0x2800 + code);
+                    totalChars++;
+                    if (useColor && activeDots > 0) {
+                        const r = Math.round(rSum / activeDots), g = Math.round(gSum / activeDots), b = Math.round(bSum / activeDots);
+                        rowHTML += `<span style="color:rgb(${r},${g},${b})">${char}</span>`;
+                    } else {
+                        rowHTML += char;
+                    }
+                }
+                resultHTML += rowHTML + "\n";
+            }
+            outputDiv.innerHTML = resultHTML.trimEnd(); 
+            charCountDisplay.textContent = `${totalChars.toLocaleString()} ${langPack[currentLang]['char-suffix']}`;
+            if (shouldScale && autoScaleToggle.checked) {
+                outputDiv.style.transform = 'scale(1)';
+                const s = Math.min((outputWrapper.clientWidth - 20) / outputDiv.offsetWidth, (outputWrapper.clientHeight - 20) / outputDiv.offsetHeight, 15);
+                outputDiv.style.transform = `scale(${s})`;
+            }
+        }
+
+        copyBtn.onclick = () => {
+            const el = document.createElement('textarea'); el.value = outputDiv.innerText; document.body.appendChild(el); el.select(); document.execCommand('copy'); document.body.removeChild(el);
+            const a = document.getElementById('copyAlert'); a.style.opacity = '1'; setTimeout(() => a.style.opacity = '0', 1500);
+        };
+
+        mpButtons.forEach(btn => btn.onclick = () => { activeMode = btn.dataset.mode; mpButtons.forEach(b => { b.classList.toggle('active', b.dataset.mode === activeMode); b.classList.toggle('inactive', b.dataset.mode !== activeMode); }); processImage(true); });
+        document.querySelectorAll('.preset-btn').forEach(btn => btn.onclick = () => { if (!currentImage) return; const val = platformWidths[btn.dataset.platform][activeMode]; numWidth.value = val; widthRange.value = val; centerImage(); processImage(true); });
+        document.querySelectorAll('.grid-pos-btn').forEach(btn => btn.onclick = () => {
+            if (!currentImage) return; const sw = currentImage.width / zoomLevel, sh = currentImage.height / zoomLevel, p = btn.dataset.pos;
+            if (p.includes('t')) camY = 0; else if (p.includes('m')) camY = (currentImage.height - sh) / 2; else if (p.includes('b')) camY = currentImage.height - sh;
+            if (p.includes('l')) camX = 0; else if (p.includes('c')) camX = (currentImage.width - sw) / 2; else if (p.includes('r')) camX = currentImage.width - sw;
+            clampCamera(); processImage(true);
+        });
+
+        document.querySelectorAll('.layout-btn').forEach(btn => btn.onclick = () => setTabLayout(btn.dataset.mode));
+        document.querySelectorAll('.lang-btn').forEach(btn => btn.onclick = () => applyLang(btn.dataset.lang));
+        document.querySelectorAll('.theme-btn').forEach(btn => btn.onclick = () => setTheme(btn.dataset.theme));
+        document.getElementById('posResetBtn').onclick = () => { centerImage(); processImage(true); };
+        document.getElementById('zoomResetBtn').onclick = () => { zoomLevel = 1.0; numZoom.value = "1.00"; zoomRange.value = "1.00"; centerImage(); processImage(true); };
+        document.getElementById('threshResetBtn').onclick = () => { numThresh.value = "128"; thresholdRange.value = "128"; processImage(false); };
+        document.getElementById('widthResetBtn').onclick = () => { numWidth.value = "30"; widthRange.value = "30"; processImage(true); };
+        document.getElementById('sensResetBtn').onclick = () => { numSens.value = "1.0"; sensitivityRange.value = "1.0"; };
+
+        document.getElementById('exportBtn').onclick = () => {
+            const text = ["[BrailleArtPreset]", "PosX:"+camX.toFixed(2), "PosY:"+camY.toFixed(2), "Zoom:"+zoomLevel.toFixed(2), "Contrast:"+numThresh.value, "Width:"+numWidth.value, "CropT:"+tTN.value, "CropB:"+tBN.value, "CropL:"+tLN.value, "CropR:"+tRN.value, "Bias:"+rYN.value].join("\n");
+            presetTextArea.value = text; presetTextArea.select(); document.execCommand('copy');
+        };
+        document.getElementById('importBtn').onclick = () => {
+            try {
+                const lines = presetTextArea.value.trim().split("\n"); if (lines[0] !== "[BrailleArtPreset]") return;
+                const state = {}; lines.slice(1).forEach(l => { const p = l.split(":"); state[p[0]] = p[1]; });
+                camX = parseFloat(state.PosX); camY = parseFloat(state.PosY); zoomLevel = parseFloat(state.Zoom); numZoom.value = zoomLevel.toFixed(2); zoomRange.value = zoomLevel;
+                numThresh.value = state.Contrast; thresholdRange.value = state.Contrast; numWidth.value = state.Width; widthRange.value = state.Width;
+                tTN.value = tTR.value = state.CropT; tBN.value = tBR.value = state.CropB; tLN.value = tLR.value = state.CropL; tRN.value = tRR.value = state.CropR; rYN.value = rYR.value = state.Bias;
+                clampCamera(); processImage(true);
+            } catch(e) {}
+        };
+
+        document.getElementById('exportUiBtn').onclick = () => {
+            const uiText = ["[BrailleUIConfig]", "Lang:"+currentLang, "Theme:"+(document.body.classList.contains('light-mode')?"light":"dark"), "Layout:"+(document.getElementById('tabNav').classList.contains('scroll-mode')?"scroll":"grid"), "BgMain:"+document.getElementById('bgMainColor').value, "BgOut:"+document.getElementById('bgOutColor').value, "Accent:"+document.getElementById('accentColor').value, "HideCharCount:"+hideCharCountToggle.checked, "HideCopyBtn:"+hideCopyBtnToggle.checked].join("\n");
+            uiConfigDataBox.value = uiText; uiConfigDataBox.select(); document.execCommand('copy');
+        };
+        document.getElementById('importUiBtn').onclick = () => {
+            try {
+                const lines = uiConfigDataBox.value.trim().split("\n"); if (lines[0] !== "[BrailleUIConfig]") return;
+                const state = {}; lines.slice(1).forEach(l => { const p = l.split(":"); state[p[0]] = p[1]; });
+                applyLang(state.Lang); setTheme(state.Theme); setTabLayout(state.Layout);
+                document.getElementById('bgMainColor').value = state.BgMain; document.getElementById('bgOutColor').value = state.BgOut; document.getElementById('accentColor').value = state.Accent;
+                hideCharCountToggle.checked = (state.HideCharCount === "true");
+                hideCopyBtnToggle.checked = (state.HideCopyBtn === "true");
+                hideCharCountToggle.onchange(); hideCopyBtnToggle.onchange();
+                updateColors();
+            } catch(e) {}
+        };
+
+        applyLang('en'); setTabLayout('grid'); window.onresize = () => processImage(true);
+    </script>
+</body>
+</html>
+
+```
